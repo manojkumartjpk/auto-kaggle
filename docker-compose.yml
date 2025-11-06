@@ -1,0 +1,34 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  api:
+    build: 
+      context: .
+      dockerfile: api/Dockerfile
+    ports: ["8000:8000"]
+    env_file: .infra/.env
+    volumes:
+      - /tmp/storage:/tmp/storage
+    depends_on: [redis]
+
+  worker:
+    build: 
+      context: .
+      dockerfile: worker/Dockerfile
+    env_file: .infra/.env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/storage:/tmp/storage
+    depends_on: [redis]
+
+  # The runner is not a long-running service; workers launch ephemeral containers
+  # of this image per job with a mounted /job volume.
+  runner-image:
+    build:
+      context: .
+      dockerfile: runner/Dockerfile
+    image: kaggle-runner:latest
+    profiles: ["images-only"]  # prevent compose from running it as a service
+
